@@ -24,8 +24,8 @@ func prepareBackend(cfg *Config, queue *AuditQueue) error {
 	return nil
 }
 
-func collectAuditBackend(cfg *Config, queue *AuditQueue) error {
-	return nil
+func collectAuditBackend(cfg *Config, queue *AuditQueue) (int64, error) {
+	return 0, nil
 }
 
 func shouldSkipName(name string) bool {

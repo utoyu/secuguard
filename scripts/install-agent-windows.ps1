@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   安装 SecuGuard Windows 终端：复制程序、接入服务端、注册登录自启动任务。
 
@@ -47,14 +47,38 @@ if ($LASTEXITCODE -ne 0) {
   throw "终端接入失败（退出码 $LASTEXITCODE），请检查服务端地址与接入令牌。"
 }
 
+Write-Host "==> 收紧配置文件权限（含 SM2 私钥）"
+$userSid = ([Security.Principal.WindowsIdentity]::GetCurrent()).User.Value
+& icacls.exe $configPath /inheritance:r /grant:r "*${userSid}:(F)" "*S-1-5-18:(F)" "*S-1-5-32-544:(F)" | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  throw "收紧配置文件 ACL 失败（icacls 退出码 $LASTEXITCODE）。"
+}
+
 Write-Host "==> 注册登录自启动任务"
 $action = New-ScheduledTaskAction -Execute $targetExe -Argument "run --config `"$configPath`"" -WorkingDirectory $InstallDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $principalUser
 $principal = New-ScheduledTaskPrincipal -UserId $principalUser -LogonType Interactive -RunLevel Highest
-Register-ScheduledTask -TaskName 'SecuGuardAgent' -Action $action -Trigger $trigger -Principal $principal -Force `
-  -Description 'SecuGuard 文档透明加密与审计代理' | Out-Null
+try {
+  Register-ScheduledTask -TaskName 'SecuGuardAgent' -Action $action -Trigger $trigger -Principal $principal -Force `
+    -Description 'SecuGuard 文档透明加密与审计代理' -ErrorAction Stop | Out-Null
+} catch {
+  throw "注册登录自启动任务失败（需管理员权限）：$($_.Exception.Message)"
+}
 
-Start-ScheduledTask -TaskName 'SecuGuardAgent'
+try {
+  Start-ScheduledTask -TaskName 'SecuGuardAgent' -ErrorAction Stop
+} catch {
+  throw "启动计划任务 SecuGuardAgent 失败：$($_.Exception.Message)"
+}
+
+$task = Get-ScheduledTask -TaskName 'SecuGuardAgent' -ErrorAction Stop
+if ($task.State -notin @('Ready', 'Running')) {
+  throw "计划任务状态异常：$($task.State)"
+}
+Start-Sleep -Seconds 2
+if (-not (Get-Process secuguard-agent -ErrorAction SilentlyContinue)) {
+  Write-Warning '计划任务已注册并启动，但暂未观察到 secuguard-agent 进程，请在「任务计划程序」中确认。'
+}
 
 Write-Host ""
 Write-Host "安装完成。"

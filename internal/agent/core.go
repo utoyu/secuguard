@@ -1,11 +1,14 @@
 package agent
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,16 +24,58 @@ type DeniedError struct{ Message string }
 
 func (e *DeniedError) Error() string { return e.Message }
 
-// AuditQueue 批量上报审计事件，失败时保留在本地缓存重试。
+// AuditQueue 批量上报审计事件，失败时保留在本地缓存重试，并持久化到磁盘以便进程重启后恢复。
 type AuditQueue struct {
 	client *Client
+	path   string
 	events []model.AuditEvent
 }
 
-// NewAuditQueue 创建审计队列。
-func NewAuditQueue(client *Client) *AuditQueue {
-	return &AuditQueue{client: client}
+// NewAuditQueue 创建审计队列，path 非空时从磁盘恢复未上报事件。
+func NewAuditQueue(client *Client, path string) *AuditQueue {
+	q := &AuditQueue{client: client, path: path}
+	q.load()
+	return q
 }
+
+func (q *AuditQueue) load() {
+	if q.path == "" {
+		return
+	}
+	raw, err := os.ReadFile(q.path)
+	if err != nil {
+		return
+	}
+	var events []model.AuditEvent
+	if err := json.Unmarshal(raw, &events); err != nil {
+		return
+	}
+	if len(events) > maxQueuedEvents {
+		events = events[len(events)-maxQueuedEvents:]
+	}
+	q.events = events
+}
+
+// Save 把未上报事件落盘。
+func (q *AuditQueue) Save() error {
+	if q.path == "" {
+		return nil
+	}
+	raw, err := json.Marshal(q.events)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(q.path), 0o700); err != nil {
+		return err
+	}
+	tmp := q.path + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, q.path)
+}
+
+const maxQueuedEvents = 1000
 
 // Add 追加一条审计事件。
 func (q *AuditQueue) Add(action, path, result, detail string) {
@@ -49,15 +94,40 @@ func (q *AuditQueue) AddEvent(ev model.AuditEvent) {
 		ev.User = currentUser()
 	}
 	q.events = append(q.events, ev)
-	if len(q.events) > 1000 {
-		q.events = q.events[len(q.events)-1000:]
+	if len(q.events) > maxQueuedEvents {
+		q.events = q.events[len(q.events)-maxQueuedEvents:]
 	}
 }
 
 // Len 返回待上报数量。
 func (q *AuditQueue) Len() int { return len(q.events) }
 
-// Flush 批量上报，失败时保留未发送部分。
+// MaxRecordID 返回队列中 4663 事件携带的最大 RecordId。
+// 进程重启后据此继续读取，避免与已持久化的事件重复采集。
+func (q *AuditQueue) MaxRecordID() int64 {
+	const key = "RecordId="
+	var max int64
+	for _, ev := range q.events {
+		idx := strings.Index(ev.Detail, key)
+		if idx < 0 {
+			continue
+		}
+		rest := ev.Detail[idx+len(key):]
+		end := 0
+		for end < len(rest) && rest[end] >= '0' && rest[end] <= '9' {
+			end++
+		}
+		if end == 0 {
+			continue
+		}
+		if v, err := strconv.ParseInt(rest[:end], 10, 64); err == nil && v > max {
+			max = v
+		}
+	}
+	return max
+}
+
+// Flush 批量上报，失败时保留未发送部分并落盘。
 func (q *AuditQueue) Flush() error {
 	for len(q.events) > 0 {
 		n := len(q.events)
@@ -65,9 +135,13 @@ func (q *AuditQueue) Flush() error {
 			n = 100
 		}
 		if err := q.client.PostAudit(q.events[:n]); err != nil {
+			_ = q.Save()
 			return err
 		}
 		q.events = q.events[n:]
+		if err := q.Save(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -177,7 +251,7 @@ func Run(opts RunOptions) error {
 	}
 
 	client := NewClient(cfg)
-	queue := NewAuditQueue(client)
+	queue := NewAuditQueue(client, opts.ConfigPath+".audit-queue.json")
 	if err := prepareBackend(cfg, queue); err != nil {
 		logf("平台后端初始化失败：%v", err)
 		queue.Add("AGENT_ERROR", "", "failed", "平台后端初始化失败："+err.Error())
@@ -204,6 +278,13 @@ func Run(opts RunOptions) error {
 				logf("策略已更新到 v%d（%d 个保护目录）", hb.Policy.Version, len(hb.Policy.Paths))
 				queue.Add("POLICY_APPLY", "", "success",
 					fmt.Sprintf("策略 v%d 生效：%d 个保护目录", hb.Policy.Version, len(hb.Policy.Paths)))
+				// 热更新：新策略的目录需要立即完成 EFS 标记/取消标记与 SACL 设置。
+				if err := prepareBackend(cfg, queue); err != nil {
+					logf("策略目录准备失败：%v", err)
+					queue.Add("AGENT_ERROR", "", "failed", "策略目录准备失败："+err.Error())
+				} else {
+					logf("策略目录已准备（%d 个）", len(hb.Policy.Paths))
+				}
 			} else if cfg.Policy == nil {
 				cfg.Policy = &hb.Policy
 			}
@@ -232,11 +313,23 @@ func Run(opts RunOptions) error {
 			}
 		}
 
-		if err := collectAuditBackend(cfg, queue); err != nil {
+		cursor, err := collectAuditBackend(cfg, queue)
+		if err != nil {
 			logf("采集审计事件失败：%v", err)
+		}
+		if err := queue.Save(); err != nil {
+			logf("持久化审计队列失败：%v", err)
 		}
 		if err := queue.Flush(); err != nil {
 			logf("上报审计失败（本地保留 %d 条，稍后重试）：%v", queue.Len(), err)
+		} else if cursor > 0 {
+			// 只在批量上报成功后推进并落盘游标。
+			if cfg.Windows == nil {
+				cfg.Windows = &WindowsState{}
+			}
+			if cursor > cfg.Windows.LastRecordID {
+				cfg.Windows.LastRecordID = cursor
+			}
 		}
 		if err := SaveConfig(opts.ConfigPath, cfg); err != nil {
 			logf("保存配置失败：%v", err)

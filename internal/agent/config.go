@@ -27,8 +27,11 @@ type ContainerState struct {
 }
 
 // WindowsState 保存 Windows 后端游标。
+// LastRecordID 是已上报成功的确认游标；PendingRecordID 是已入队但尚未确认上报的游标，
+// 用于避免上报失败或进程重启后重复采集同一批事件。
 type WindowsState struct {
-	LastRecordID int64 `json:"lastRecordId"`
+	LastRecordID    int64 `json:"lastRecordId"`
+	PendingRecordID int64 `json:"pendingRecordId,omitempty"`
 }
 
 // Config 是终端本地配置（含 SM2 私钥，权限 0600）。
