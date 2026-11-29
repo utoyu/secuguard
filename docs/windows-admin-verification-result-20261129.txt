@@ -1,0 +1,114 @@
+﻿SecuGuard admin verification 2026-11-29T18:23:35.9394585+08:00
+18:23:36 ==== S0 preflight
+18:23:36 user=UTO\UtoYu elevated=True
+18:23:36 uiculture=zh-CN acp=936
+18:23:41 os=Windows 10 Pro build=26300
+18:23:41 PASS admin + required paths present
+18:23:41 ==== S0b server reachable
+18:23:41 healthz status=200
+18:23:41 PASS server reachable on 8090
+18:23:41 PASS admin login ok
+18:23:41 policy auditRead/auditWrite already true
+18:23:41 ==== S1 auditpol read + enable
+18:23:41 auditpol before (exit=0): System audit policy
+
+Category/Subcategory                      Setting
+
+                                      No Auditing
+
+
+18:23:41 auditpol set exit=0 output=The command was successfully executed.
+
+
+18:23:41 PASS auditpol /set accepted
+18:23:42 auditpol after (exit=0): System audit policy
+
+Category/Subcategory                      Setting
+
+                                      Success and Failure
+
+
+18:23:42 PASS auditpol reports success+failure enabled
+18:23:42 ==== S2 SACL set + readback
+18:23:42 Set-Acl returned
+18:23:42   sacl identity=Everyone rights=ReadData, CreateFiles, AppendData flags=Success, Failure inherit=ContainerInherit, ObjectInherit
+18:23:42 PASS SACL rule present with Success+Failure and Container+Object inheritance
+18:23:42 ==== S3 trigger read + write on a freshly created probe file
+18:23:42 certutil read exit=0
+18:23:42 PASS read trigger via certutil.exe
+18:23:42 filewriter write exit=0 output=write ok
+18:23:42 PASS write trigger via filewriter.exe
+18:23:47 ==== S4 4663 raw fields
+18:23:50 4663 events fetched=108
+18:23:50 PASS 4663 events for probe=4
+18:23:50   rid=223125 object=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt process=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\bin\filewriter.exe user=UtoYu accessList=%%4418
+				 accessMask=0x4
+18:23:50   rid=223124 object=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt process=C:\Windows\System32\certutil.exe user=UtoYu accessList=%%4416
+				 accessMask=0x1
+18:23:50   rid=223123 object=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe user=UtoYu accessList=%%4417
+				%%4418
+				 accessMask=0x6
+18:23:50   rid=223122 object=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe user=UtoYu accessList=%%4416
+				 accessMask=0x1
+18:23:50 PASS ObjectName/ProcessName/SubjectUserName/AccessMask all populated
+18:23:50 PASS ObjectName is a drive-letter path
+18:23:50 PASS at least one 4663 event carries a write token / write access mask
+18:23:50 ==== S5 agent cycle 1 (collect)
+18:23:53 cycle1 exit=0
+secuguard-agent.exe : [18:23:50] 终端 PC-VERIFY-WIN 已启动（后端 windows-efs，心跳 5s，扫描 1m0s）
+所在位置 C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\admin\verify-admin.ps1:40 字符: 14
++     $text = (& $FilePath @Arguments 2>&1 | Out-String)
++              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([18:23:50] 终端 P...，心跳 5s，扫描 1m0s）:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[18:23:50] 扫描完成，受控文档 15 个
+
+18:23:53 PASS agent cycle1 exit 0
+18:23:55 FILE_READ/FILE_WRITE after cycle1=50
+18:23:55 PASS server received file audit events
+18:23:55 ==== S6 agent cycle 2 (dedup)
+18:23:57 cycle2 exit=0
+secuguard-agent.exe : [18:23:55] 终端 PC-VERIFY-WIN 已启动（后端 windows-efs，心跳 5s，扫描 1m0s）
+所在位置 C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\admin\verify-admin.ps1:40 字符: 14
++     $text = (& $FilePath @Arguments 2>&1 | Out-String)
++              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([18:23:55] 终端 P...，心跳 5s，扫描 1m0s）:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+18:23:57 PASS agent cycle2 exit 0
+18:23:59 FILE_READ/FILE_WRITE after cycle2=50 (cycle1=50)
+18:23:59 new events between cycles=0 (informational; duplicates are detected by the detail check below)
+18:23:59 PASS no duplicate RecordId in server audit
+18:23:59 classified: FILE_READ=43 FILE_WRITE=7
+18:23:59   ts=2026-11-29T10:23:42Z action=FILE_WRITE user=UtoYu process=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\bin\filewriter.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt detail=Windows 安全日志 4663；RecordId=223125；Access=追加数据；AccessMask=0x4
+18:23:59   ts=2026-11-29T10:23:42Z action=FILE_READ user=UtoYu process=C:\Windows\System32\certutil.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt detail=Windows 安全日志 4663；RecordId=223124；Access=读取数据；AccessMask=0x1
+18:23:59   ts=2026-11-29T10:23:42Z action=FILE_WRITE user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt detail=Windows 安全日志 4663；RecordId=223123；Access=写入数据、追加数据；AccessMask=0x6
+18:23:59   ts=2026-11-29T10:23:42Z action=FILE_READ user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-182342.txt detail=Windows 安全日志 4663；RecordId=223122；Access=读取数据；AccessMask=0x1
+18:24:00   ts=2026-11-29T10:23:42Z action=FILE_READ user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\sub\2026 detail=Windows 安全日志 4663；RecordId=223121；Access=读取数据；AccessMask=0x1
+18:24:00   ts=2026-11-29T10:23:42Z action=FILE_READ user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\sub detail=Windows 安全日志 4663；RecordId=223120；Access=读取数据；AccessMask=0x1
+18:24:00   ts=2026-11-29T10:23:42Z action=FILE_READ user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\newsub\deep detail=Windows 安全日志 4663；RecordId=223119；Access=读取数据；AccessMask=0x1
+18:24:00   ts=2026-11-29T10:23:42Z action=FILE_READ user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\newsub detail=Windows 安全日志 4663；RecordId=223118；Access=读取数据；AccessMask=0x1
+18:24:00   ts=2026-11-29T10:19:24Z action=FILE_WRITE user=UtoYu process=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\bin\filewriter.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-181924.txt detail=Windows 安全日志 4663；RecordId=223022；Access=追加数据；AccessMask=0x4
+18:24:00   ts=2026-11-29T10:19:24Z action=FILE_READ user=UtoYu process=C:\Windows\System32\certutil.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-181924.txt detail=Windows 安全日志 4663；RecordId=223021；Access=读取数据；AccessMask=0x1
+18:24:00   ts=2026-11-29T10:19:24Z action=FILE_WRITE user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-181924.txt detail=Windows 安全日志 4663；RecordId=223020；Access=写入数据、追加数据；AccessMask=0x6
+18:24:00   ts=2026-11-29T10:19:24Z action=FILE_READ user=UtoYu process=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe path=C:\Users\UtoYu\Documents\Trae-CN\temp_20261129_01\secuguard\.verify\docs\audit-probe-181924.txt detail=Windows 安全日志 4663；RecordId=223019；Access=读取数据；AccessMask=0x1
+18:24:00 config windows.lastRecordId=223152
+18:24:00 PASS lastRecordId persisted
+18:24:00 ==== S7 scheduled task register/start/assert
+18:24:03 task state=Ready user=UtoYu runlevel=Highest trigger=MSFT_TaskLogonTrigger
+18:24:03 PASS task RunLevel Highest
+18:24:03 PASS task trigger AtLogOn
+18:24:09 LastTaskResult=267009 newAgentProcesses=1
+18:24:09 PASS task started agent process
+18:24:09 PASS LastTaskResult=267009
+18:24:10 task cleaned up (leftover task removal is best-effort)
+18:24:10 ==== S8 restore audit policy
+18:24:10 auditpol restore (success:disable failure:disable) exit=0 output=The command was successfully executed.
+
+
+18:24:10 PASS audit policy restored to prior state: success:disable failure:disable
+18:24:10 ==== SUMMARY
+18:24:10 pass=22 fail=0 warn=0
+18:24:10 RESULT: PASS
