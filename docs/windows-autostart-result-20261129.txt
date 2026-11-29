@@ -1,0 +1,16 @@
+autostart check 2026-11-29T21:25:21
+21:25:21 bootAt=11/29/2026 21:21:40 now=11/29/2026 21:25:21
+21:25:21 等待服务端 8090（最多 120s）
+21:25:22 PASS 服务端自启成功（健康检查 200，约 0s）
+21:25:24 task SecuGuardAgent state=Running runlevel=Highest lastRun=11/29/2026 21:21:55 result=267009
+21:25:24 PASS 任务 SecuGuardAgent 已触发
+21:25:26 task SecuGuardServerVerify state=Running runlevel=Highest lastRun=11/29/2026 21:21:55 result=267009
+21:25:26 PASS 任务 SecuGuardServerVerify 已触发
+21:25:26 PASS secuguard-agent 进程存在 pid=7452
+21:25:26 PASS pid 7452 启动于 11/29/2026 21:21:55，晚于本次开机时间
+21:25:26 agents={"id":"c281116b9d4f5dfd55838405052c3799","name":"PC-AUTOSTART-TEST","hostname":"Uto","os":"windows","backend":"windows-efs","ip":"127.0.0.1","version":"0.1.0","firstSeen":"2026-11-29T11:46:38Z","lastSeen":"2026-11-29T13:25:17Z","fileCount":0,"policyVersion":1,"scanRequestedAt":"","online":true}
+21:25:26 PASS 服务端已记录终端
+21:25:26 RESULT: PASS
+
+---
+说明：原始文件位于 .verify/autostart/result.txt，该目录在 2026-11-29 清理时被删除；本文件按执行会话中记录的原始输出重建，内容未做改写。

@@ -1,0 +1,19 @@
+efs isolation test 2026-11-29T20:15:18.8914426+08:00
+20:15:19 实验目录 ACL 已设置（Users 读、out 可写）
+20:15:19 secret.txt attributes=Archive, NotContentIndexed, Encrypted
+20:15:19 PASS secret.txt 已 EFS 加密
+20:15:19 开始创建/重置 SGTest 用户
+20:15:19 已创建标准用户 SGTest
+20:15:20 PASS SGTest 不在 Administrators 组
+20:15:20 SGTest enabled=True lastlogon=
+20:15:21 已以 SGTest 启动 reader pid=3008
+20:15:28 SGTest 读取结果: {"control.txt":"READ","secret.txt":"DENIED: MethodInvocationException","user":"SGTest"}
+20:15:29 PASS 对照组 control.txt 可读（证明测试通道正常）
+20:15:29 PASS 加密文件 secret.txt 被拒绝读取（EFS 隔离生效）
+20:15:29 cipher /c:   Listing C:\ProgramData\SecuGuardEFSLab\  New files added to this directory will not be encrypted.  E secret.txt   Compatibility Level:     Windows XP/Server 2003    Users who can decrypt:     UTO\UtoYu [UtoYu(UtoYu@UTO)]     Certificate thumbprint: 580C B34E A663 DCDC 6C8E A14F B84E E376 DD47 9FC2     No recovery certificate found.    Key Information:     Algorithm: AES     Key Length: 256     Key Entropy: 256
+20:15:29 PASS cipher /c 仅显示 UtoYu 可解密
+20:15:29 已清理测试任务、测试用户与测试文件
+20:15:29 RESULT: PASS
+
+---
+说明：原始文件位于 .verify/admin/efs-isolation-result.txt，该目录在 2026-11-29 清理时被删除；本文件按执行会话中记录的原始输出重建，内容未做改写。

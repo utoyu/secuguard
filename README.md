@@ -8,9 +8,9 @@
 - **默认国密**：文档加密 SM4-CTR + HMAC-SM3，终端密钥交换 SM2，口令派生 PBKDF2-HMAC-SM3。
 - **审计闭环**：加密、授权打开、拒绝打开、文件读写、策略变更、终端接入全部入库可检索、可导出 CSV。
 
-> 本机（macOS）已验证服务端、管理台、macOS 客户端、国密实现与完整协议闭环；Windows 客户端已在 macOS 上交叉编译通过，EFS/安全日志/计划任务等运行效果需在 Windows 机器上验证，详见 [验证矩阵](#验证矩阵)。
+> 本机（macOS）已验证服务端、管理台、macOS 客户端、国密实现与完整协议闭环；Windows 客户端已于 2026-11-29 在 Windows 11 26300 真机完成验证（EFS、SACL/auditpol、4663、多用户隔离、大文件/长路径、重启自启），仅「真实网络盘」「高并发审计」待补，详见 [验证矩阵](#验证矩阵) 与 [docs/progress.md](docs/progress.md)。
 >
-> 整体技术方案与 10 项定稿决策见 [docs/architecture.md](docs/architecture.md)。本 README 描述的是**可运行的 MVP 实现**；MVP 与目标架构的差异集中列在 [MVP 与目标架构](#mvp-与目标架构)。
+> 整体技术方案与 10 项定稿决策见 [docs/architecture.md](docs/architecture.md)，产品定义见 [docs/prd.md](docs/prd.md)。本 README 描述的是**可运行的 MVP 实现**；MVP 与目标架构的差异集中列在 [MVP 与目标架构](#mvp-与目标架构)。
 
 ## 快速开始（macOS 本机）
 
@@ -69,6 +69,8 @@ scripts/demo.sh            macOS 端到端演示
 scripts/build.sh           服务端 / macOS / Windows 交叉编译
 scripts/install-agent-windows.ps1  Windows 安装与自启动任务
 docs/architecture.md        整体技术方案、10 项定稿决策、目标架构与路线图
+docs/prd.md                 产品需求文档（目标、范围、功能、验收、里程碑）
+docs/progress.md            进度与验证记录（按 M0–M3 里程碑组织，A1–A14 逐条状态与证据）
 ```
 
 ## 架构
@@ -124,24 +126,26 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-agent-windows.ps1 `
 
 ## 验证矩阵
 
-| 能力 | macOS 本机（已验证） | 需 Windows 机器验证 |
+| 能力 | macOS 本机 | Windows 真机（2026-11-29） |
 |---|---|---|
-| Go 构建 / `go vet` / 单元测试 | ✅ | 交叉编译已通过，运行未验证 |
+| Go 构建 / `go vet` / 单元测试 | ✅ | ✅ 本机编译 + `go test ./...` 全绿 |
 | SM3 / SM4 标准向量 | ✅ | — |
 | 容器加密、分块 HMAC、防篡改 | ✅ | — |
-| SM2 密钥封装 / 解封 | ✅ | — |
-| 服务端 API（登录、策略、令牌、审计、文件） | ✅ | — |
-| 终端接入 → 心跳 → 策略生效 | ✅ | — |
-| 加密 → 授权打开 → 禁止解密 → 审计 | ✅ | — |
-| 管理台登录 / 总览 / 审计 / 策略页 | ✅（浏览器实测） | — |
-| CSV 导出 | ✅（接口） | 浏览器下载行为 |
-| EFS 落盘透明加密与继承 | — | 必验 |
-| `FileEncryptionStatusW` / `EncryptFileW` 行为 | — | 必验（含 Office 临时文件） |
-| SACL 设置、`auditpol` 审计策略 | — | 必验（中英文系统） |
-| 安全日志 4663 字段解析与去重 | — | 必验 |
-| 登录自启动任务、重启后恢复 | — | 必验 |
-| 非管理员用户、多用户共用电脑 | — | 必验（EFS 密钥随用户） |
-| 大文件（>1GB）/ 长路径 / 网络盘 | — | 必验 |
+| SM2 密钥封装 / 解封 | ✅ | ✅ 终端接入使用 |
+| 服务端 API（登录、策略、令牌、审计、文件） | ✅ | ✅ |
+| 终端接入 → 心跳 → 策略生效 | ✅ | ✅ 策略 v2→v7 逐版生效 |
+| 加密 → 授权打开 → 禁止解密 → 审计 | ✅ | —（Windows 走 EFS，无授权打开） |
+| 管理台登录 / 总览 / 审计 / 策略页 | ✅（浏览器实测） | ✅ 接口；页面渲染待浏览器实测 |
+| CSV 导出 | ✅（接口） | ✅ 接口（UTF-8 BOM）；浏览器下载待验 |
+| EFS 落盘透明加密与继承 | — | ✅ 含新建文件/子目录立即继承、WPS 文档 |
+| `FileEncryptionStatusW` / `EncryptFileW` 行为 | — | ✅ 改属性位判定后 EFS_APPLY 零增长；`~$` 临时文件跳过 |
+| SACL 设置、`auditpol` 审计策略 | — | ✅ 进程内 `SetNamedSecurityInfoW`（启用 `SeSecurityPrivilege`），中英文系统均通过 |
+| 安全日志 4663 字段解析与去重 | — | ✅ 含 PowerShell 事件、AccessMask 判写、分页追赶 |
+| 登录自启动任务、重启后恢复 | — | ✅ 重启实测：两个 AtLogOn/Highest 任务自动触发，代理进程启动时间晚于开机时间，服务端自动恢复并显示终端在线 |
+| 非管理员用户、多用户共用电脑 | — | ✅ 非管理员降级可用；第二账号读取密文被拒（对照明文可读） |
+| 大文件（>1GB） | — | ✅ 1.1 GB 加解密 SHA256 一致 |
+| 长路径 | — | ✅ 327 字符路径 |
+| 网络盘 | — | ⏳ 无真实 SMB 环境，未验证 |
 
 ## 已知限制（MVP）
 
