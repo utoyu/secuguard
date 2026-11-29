@@ -1,0 +1,6 @@
+dist/
+.demo/
+data/
+*.log
+.DS_Store
+agent.json
